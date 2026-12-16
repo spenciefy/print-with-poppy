@@ -8,6 +8,7 @@ import {
   stripe,
   sendMail,
 } from "./providers.js";
+import { ownerEmail } from "./owner-email.js";
 import { paid } from "./commerce.js";
 import { emailFor, safeUrl } from "./email.js";
 import type { Order, Operation, Shipment } from "./types.js";
@@ -154,7 +155,9 @@ export async function runJob(job: any) {
             job.id.startsWith(`email-shipment:${o.id}:${s.id}:`),
           )
         : undefined;
-    const message = emailFor(o, job.kind, shipment);
+    const followUp = job.kind === "email-owner-costs";
+    const owner = job.kind === "email-owner" || followUp;
+    if (owner && !config.ownerOrderEmail) throw new Error("Owner notifications disabled");
     // Resend deduplicates only for 24h; stop uncertain retries before its retention window.
     const previous = get("email", job.id);
     if (
@@ -164,6 +167,18 @@ export async function runJob(job: any) {
       throw new Error(
         "Email delivery uncertain; inspect Resend before resending.",
       );
+    // Freeze the original owner message across retries under the same Resend key.
+    let message;
+    let pending = false;
+    if (!owner) {
+      message = emailFor(o, job.kind, shipment);
+    } else if (previous?.firstAttempt) {
+      message = { to: previous.to, subject: previous.subject, html: previous.html, text: previous.text };
+      pending = previous.pending;
+    } else {
+      if (followUp && Date.now() - o.paidAt > 48 * 3600000) return;
+      ({ message, pending } = await ownerEmail(o, config.ownerOrderEmail!, followUp));
+    }
     put(
       "email",
       job.id,
@@ -172,6 +187,7 @@ export async function runJob(job: any) {
         ...message,
         orderId: o.id,
         firstAttempt: previous?.firstAttempt || Date.now(),
+        pending,
         sent: false,
       },
       o.id,
@@ -180,6 +196,7 @@ export async function runJob(job: any) {
     const result = captureOnly
       ? { id: job.id }
       : await sendMail(message, job.id);
+    if (pending) enqueue("email-owner-costs", o.id);
     put(
       "email",
       job.id,

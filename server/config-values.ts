@@ -44,6 +44,7 @@ export function parseConfig(values: Record<string, string | undefined>) {
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean),
+    ownerOrderEmail: env.APP_MODE === "live" ? values.OWNER_ORDER_EMAIL : undefined,
     support: values.SUPPORT_EMAIL || "hello@printwithpoppy.com",
   };
   if (!config.demo) {

@@ -440,6 +440,7 @@ export function paid(
     put("order", order.id, order, order.owner);
     enqueue("fulfill", order.id);
     enqueue("email-confirmation", order.id);
+    if (config.ownerOrderEmail) enqueue("email-owner", order.id);
     if (order.quote.taxCalculationId) enqueue("tax", order.id);
   })();
 }
