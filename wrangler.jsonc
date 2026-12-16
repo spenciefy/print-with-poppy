@@ -171,6 +171,7 @@
       ],
       "vars": {
         "CF_DEPLOYMENT": "production",
+        "OWNER_ORDER_EMAIL": "hello@printwithpoppy.com",
         "APP_MODE": "live",
         "AGENT_SANDBOX": "false",
         "SANDBOX_EMAIL_DELIVERY": "false",
